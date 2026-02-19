@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Pilot-to-Production Blockers Analysis</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+        
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+        
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            padding: 30px 40px;
+            background: #f8f9fa;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border-left: 4px solid #667eea;
+        }
+        
+        .stat-card h3 {
+            font-size: 0.9em;
+            color: #6c757d;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+        
+        .stat-card .value {
+            font-size: 2.5em;
+            font-weight: 700;
+            color: #1e3c72;
+        }
+        
+        .content {
+            padding: 40px;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 500px;
+            margin-bottom: 50px;
+        }
+        
+        .rankings {
+            margin-top: 40px;
+        }
+        
+        .ranking-item {
+            display: flex;
+            align-items: center;
+            padding: 20px;
+            margin-bottom: 15px;
+            background: #f8f9fa;
+            border-radius: 12px;
+            border-left: 5px solid #667eea;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .ranking-item:hover {
+            background: #e9ecef;
+            transform: translateX(5px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        
+        .rank-number {
+            font-size: 2em;
+            font-weight: 700;
+            color: #667eea;
+            min-width: 60px;
+            text-align: center;
+        }
+        
+        .rank-content {
+            flex: 1;
+            padding: 0 20px;
+        }
+        
+        .rank-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #1e3c72;
+            margin-bottom: 8px;
+        }
+        
+        .rank-stats {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+        
+        .mention-count {
+            font-size: 1.1em;
+            color: #6c757d;
+        }
+        
+        .severity-badge {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .severity-critical {
+            background: #fee;
+            color: #c00;
+        }
+        
+        .severity-high {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .severity-medium {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+        
+        .details {
+            display: none;
+            margin-top: 15px;
+            padding: 20px;
+            background: white;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+        
+        .details.active {
+            display: block;
+        }
+        
+        .details ul {
+            list-style: none;
+            padding-left: 0;
+        }
+        
+        .details li {
+            padding: 8px 0;
+            padding-left: 25px;
+            position: relative;
+        }
+        
+        .details li:before {
+            content: "▸";
+            position: absolute;
+            left: 0;
+            color: #667eea;
+            font-weight: bold;
+        }
+        
+        .section-title {
+            font-size: 2em;
+            font-weight: 700;
+            color: #1e3c72;
+            margin-bottom: 30px;
+            padding-bottom: 15px;
+            border-bottom: 3px solid #667eea;
+        }
+        
+        .chart-toggle {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            justify-content: center;
+        }
+        
+        .toggle-btn {
+            padding: 10px 25px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+        
+        .toggle-btn:hover,
+        .toggle-btn.active {
+            background: #667eea;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 AI Pilot-to-Production Blockers</h1>
+            <p>Comprehensive Analysis of Enterprise AI Implementation Challenges</p>
+        </div>
+        
+        <div class="stats-row">
+            <div class="stat-card">
+                <h3>Total Categories</h3>
+                <div class="value">8</div>
+            </div>
+            <div class="stat-card">
+                <h3>Critical Severity</h3>
+                <div class="value">4</div>
+            </div>
+            <div class="stat-card">
+                <h3>High Severity</h3>
+                <div class="value">3</div>
+            </div>
+            <div class="stat-card">
+                <h3>Pilot Success Rate</h3>
+                <div class="value" style="font-size: 2em;">10-30%</div>
+            </div>
+        </div>
+        
+        <div class="content">
+            <h2 class="section-title">📊 Challenge Frequency Analysis</h2>
+            
+            <div class="chart-toggle">
+                <button class="toggle-btn active" onclick="switchChart('bar')">Bar Chart</button>
+                <button class="toggle-btn" onclick="switchChart('horizontal')">Horizontal Bar</button>
+                <button class="toggle-btn" onclick="switchChart('pie')">Pie Chart</button>
+            </div>
+            
+            <div class="chart-container">
+                <canvas id="mainChart"></canvas>
+            </div>
+            
+            <h2 class="section-title">🏆 Ranked Challenges</h2>
+            
+            <div class="rankings" id="rankings">
+                <!-- Rankings will be inserted here by JavaScript -->
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const challengeData = [
+            {
+                rank: 1,
+                category: "MLOps & Production Readiness",
+                mentions: 901,
+                severity: "Critical",
+                issues: [
+                    "Lack of MLOps/ModelOps maturity",
+                    "Insufficient monitoring and observability",
+                    "No standardized deployment pipelines",
+                    "Lack of CI/CD for ML",
+                    "Model drift management gaps"
+                ],
+                color: "#667eea"
+            },
+            {
+                rank: 2,
+                category: "Integration & Legacy Systems",
+                mentions: 876,
+                severity: "High",
+                issues: [
+                    "Complex integration with ERP/CRM systems",
+                    "IT/OT disconnects (manufacturing)",
+                    "Legacy system compatibility",
+                    "Workflow integration difficulty",
+                    "System interdependencies"
+                ],
+                color: "#764ba2"
+            },
+            {
+                rank: 3,
+                category: "Governance, Compliance & Security",
+                mentions: 796,
+                severity: "Critical",
+                issues: [
+                    "Security and compliance concerns",
+                    "Regulatory uncertainty",
+                    "Model risk management",
+                    "Auditability requirements",
+                    "Privacy and data protection"
+                ],
+                color: "#f093fb"
+            },
+            {
+                rank: 4,
+                category: "Organizational & Strategic Alignment",
+                mentions: 300,
+                severity: "Critical",
+                issues: [
+                    "Lack of clear business value/ROI",
+                    "Weak executive sponsorship",
+                    "Strategic misalignment",
+                    "Unclear ownership after pilot",
+                    "Pilots not tied to measurable outcomes"
+                ],
+                color: "#4facfe"
+            },
+            {
+                rank: 5,
+                category: "Data & Infrastructure",
+                mentions: 252,
+                severity: "Critical",
+                issues: [
+                    "Data readiness and quality issues",
+                    "Data fragmentation and silos",
+                    "Legacy infrastructure limitations",
+                    "Data governance gaps",
+                    "Poor data lineage and contextualization"
+                ],
+                color: "#00f2fe"
+            },
+            {
+                rank: 6,
+                category: "Cost & ROI Uncertainty",
+                mentions: 241,
+                severity: "Medium",
+                issues: [
+                    "Hidden scaling costs",
+                    "Unclear ROI/business value",
+                    "Budget constraints",
+                    "Cost of operationalization",
+                    "Resource allocation issues"
+                ],
+                color: "#43e97b"
+            },
+            {
+                rank: 7,
+                category: "Talent & Change Management",
+                mentions: 204,
+                severity: "High",
+                issues: [
+                    "Skills gap (AI/ML/MLOps)",
+                    "Resistance to change",
+                    "Cross-functional talent shortage",
+                    "Workforce reskilling needs",
+                    "Operational handoff challenges"
+                ],
+                color: "#fa709a"
+            },
+            {
+                rank: 8,
+                category: "Observability & Trust",
+                mentions: 163,
+                severity: "High",
+                issues: [
+                    "Lack of end-to-end visibility",
+                    "Limited lifecycle observability",
+                    "Trust and reliability concerns",
+                    "Inability to explain AI decisions",
+                    "Lack of feedback loops"
+                ],
+                color: "#fee140"
+            }
+        ];
+        
+        // Populate rankings
+        const rankingsContainer = document.getElementById('rankings');
+        challengeData.forEach((item, index) => {
+            const rankingItem = document.createElement('div');
+            rankingItem.className = 'ranking-item';
+            rankingItem.style.borderLeftColor = item.color;
+            rankingItem.onclick = () => toggleDetails(index);
+            
+            rankingItem.innerHTML = `
+                <div class="rank-number">#${item.rank}</div>
+                <div class="rank-content">
+                    <div class="rank-title">${item.category}</div>
+                    <div class="rank-stats">
+                        <span class="mention-count">📊 ${item.mentions} mentions</span>
+                        <span class="severity-badge severity-${item.severity.toLowerCase()}">${item.severity}</span>
+                    </div>
+                    <div class="details" id="details-${index}">
+                        <strong>Specific Issues:</strong>
+                        <ul>
+                            ${item.issues.map(issue => `<li>${issue}</li>`).join('')}
+                        </ul>
+                    </div>
+                </div>
+            `;
+            
+            rankingsContainer.appendChild(rankingItem);
+        });
+        
+        function toggleDetails(index) {
+            const details = document.getElementById(`details-${index}`);
+            details.classList.toggle('active');
+        }
+        
+        // Chart
+        const ctx = document.getElementById('mainChart').getContext('2d');
+        let currentChart;
+        
+        function createChart(type) {
+            if (currentChart) {
+                currentChart.destroy();
+            }
+            
+            const config = {
+                type: type,
+                data: {
+                    labels: challengeData.map(d => d.category),
+                    datasets: [{
+                        label: 'Number of Mentions',
+                        data: challengeData.map(d => d.mentions),
+                        backgroundColor: challengeData.map(d => d.color),
+                        borderColor: challengeData.map(d => d.color),
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: type === 'pie',
+                            position: 'bottom'
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const item = challengeData[context.dataIndex];
+                                    return `${item.category}: ${item.mentions} mentions (${item.severity} severity)`;
+                                }
+                            }
+                        }
+                    },
+                    scales: type !== 'pie' ? {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Number of Mentions'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Challenge Categories'
+                            },
+                            ticks: {
+                                maxRotation: 45,
+                                minRotation: 45
+                            }
+                        }
+                    } : {}
+                }
+            };
+            
+            if (type === 'horizontalBar') {
+                config.type = 'bar';
+                config.options.indexAxis = 'y';
+                if (config.options.scales) {
+                    const temp = config.options.scales.x;
+                    config.options.scales.x = config.options.scales.y;
+                    config.options.scales.y = temp;
+                    config.options.scales.x.ticks = { maxRotation: 0, minRotation: 0 };
+                }
+            }
+            
+            currentChart = new Chart(ctx, config);
+        }
+        
+        function switchChart(type) {
+            // Update active button
+            document.querySelectorAll('.toggle-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            // Create new chart
+            const chartType = type === 'horizontal' ? 'horizontalBar' : type;
+            createChart(chartType);
+        }
+        
+        // Initialize with bar chart
+        createChart('bar');
+    </script>
+</body>
+</html>
